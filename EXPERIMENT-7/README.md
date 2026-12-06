@@ -1,5 +1,5 @@
 
-# EXPERIMENT 7 : BLOOD PRESSURE REGULATION MODELS
+# EXPERIMENT 7 : Blood Pressure Regulation Models
 
 ### AIM
 
