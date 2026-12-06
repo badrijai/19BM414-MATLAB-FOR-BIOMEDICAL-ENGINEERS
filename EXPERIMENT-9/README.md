@@ -1,5 +1,5 @@
 
-# EXPERIMENT 9 : SIMULINK MODEL FOR PHYSIOLOGICAL SYSTEMS
+# EXPERIMENT 9 : Simulink Model For Physiological Systems
 
 ### AIM
 
