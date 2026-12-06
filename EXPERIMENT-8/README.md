@@ -1,6 +1,6 @@
 
 
-# EXPERIMENT 8 : BIOMEDICAL DATA VISUALIZATION
+# EXPERIMENT 8 : Biomedical Data Visualization
 
 ### AIM
 
