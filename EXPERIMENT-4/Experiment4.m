@@ -1,118 +1,175 @@
-%% EXPERIMENT 4: DICOM IMAGE ANALYSIS
-% Complete program:
-% 1. Read a DICOM medical image and its metadata
-% 2. Display selected technical metadata
-% 3. Read and visualize the original DICOM image
-% 4. Normalize the image for display
-% 5. Convert CT pixel values into Hounsfield Units (HU), if available
-% 6. Apply illustrative CT windowing
-% 7. Select a Region of Interest (ROI)
-% 8. Calculate ROI mean, standard deviation, minimum and maximum
-%
-% This program requires MATLAB functions for DICOM image processing
-% and ROI selection.
-% The input must be a de-identified DICOM medical image (.dcm).
-% Patient-identifying information must not be included in the report.
-
 %% EXPERIMENT 4 - DICOM IMAGE ANALYSIS
+% Generates a synthetic CT-like image, saves and reloads it,
+% performs windowing, selects an ROI and calculates statistics.
+% This educational example does not use a real patient scan.
+
 clear;
 close all;
 clc;
 
-%% INPUT
-filename = 'sample_ct.dcm';
+%% 1. GENERATE INPUT IMAGE
+fprintf('EXPERIMENT 4: DICOM IMAGE ANALYSIS\n');
 
-%% READ HEADER
-info = dicominfo(filename);
+imageSize = 256;
+[X, Y] = meshgrid(1:imageSize, 1:imageSize);
 
-fprintf('\n===== DICOM METADATA =====\n');
+% Synthetic CT-like background in approximate Hounsfield Units (HU)
+ctImage = -100 * ones(imageSize, imageSize);
 
-if isfield(info,'Modality')
-    fprintf('Modality = %s\n',string(info.Modality));
-end
+% Body region
+bodyMask = ((X - 128).^2 / 90^2 + ...
+            (Y - 128).^2 / 105^2) <= 1;
+ctImage(bodyMask) = 35;
 
-if isfield(info,'Rows')
-    fprintf('Rows = %d\n',info.Rows);
-end
+% Simulated internal tissue regions
+organ1 = ((X - 100).^2 / 30^2 + ...
+          (Y - 120).^2 / 42^2) <= 1;
+ctImage(organ1) = 65;
 
-if isfield(info,'Columns')
-    fprintf('Columns = %d\n',info.Columns);
-end
+organ2 = ((X - 158).^2 / 25^2 + ...
+          (Y - 145).^2 / 32^2) <= 1;
+ctImage(organ2) = 90;
 
-if isfield(info,'SliceThickness')
-    fprintf('Slice thickness = %.3f mm\n', ...
-        double(info.SliceThickness));
-end
+% Simulated high-density region
+bone1 = ((X - 128).^2 + (Y - 65).^2) <= 15^2;
+ctImage(bone1) = 500;
 
-if isfield(info,'PixelSpacing')
-    fprintf('Pixel spacing = ');
-    disp(double(info.PixelSpacing));
-end
+% Add small random variation
+rng(4);
+noise = 8 * randn(imageSize, imageSize);
+ctImage(bodyMask) = ctImage(bodyMask) + noise(bodyMask);
 
-%% READ PIXELS
-I = double(dicomread(info));
+% Example image metadata (educational values)
+pixelSpacing = [0.7 0.7];   % mm per pixel
+sliceThickness = 1.0;       % mm
+rescaleSlope = 1;
+rescaleIntercept = 0;
 
-fprintf('Stored minimum = %.3f\n',min(I(:)));
-fprintf('Stored maximum = %.3f\n',max(I(:)));
+% Save input data
+save('dicom_sample.mat', 'ctImage', 'pixelSpacing', ...
+    'sliceThickness', 'rescaleSlope', 'rescaleIntercept');
 
-%% ORIGINAL DISPLAY
-figure('Name','DICOM Image');
-imshow(I,[]);
+fprintf('Synthetic input saved as dicom_sample.mat\n');
+
+%% 2. LOAD INPUT IMAGE
+S = load('dicom_sample.mat');
+
+storedImage = double(S.ctImage);
+pixelSpacing = S.pixelSpacing;
+sliceThickness = S.sliceThickness;
+rescaleSlope = S.rescaleSlope;
+rescaleIntercept = S.rescaleIntercept;
+
+% Convert stored pixel values to HU
+HU = storedImage * rescaleSlope + rescaleIntercept;
+
+fprintf('\n===== IMAGE INFORMATION =====\n');
+fprintf('Image dimensions: %d x %d pixels\n', ...
+    size(HU,1), size(HU,2));
+fprintf('Pixel spacing: %.2f x %.2f mm\n', ...
+    pixelSpacing(1), pixelSpacing(2));
+fprintf('Slice thickness: %.2f mm\n', sliceThickness);
+fprintf('Minimum intensity: %.2f HU\n', min(HU(:)));
+fprintf('Maximum intensity: %.2f HU\n', max(HU(:)));
+
+%% 3. DISPLAY ORIGINAL IMAGE
+figure('Name','Experiment 4 - DICOM Image Analysis');
+
+subplot(2,2,1);
+imagesc(HU);
+axis image;
 colormap gray;
 colorbar;
-title('DICOM Image');
+title('Original Synthetic CT-like Image');
+xlabel('Column (pixels)');
+ylabel('Row (pixels)');
 
-%% NORMALIZED DISPLAY
-Inorm = mat2gray(I);
+%% 4. CT WINDOWING
+% Example soft-tissue window
+windowLevel = 40;      % HU
+windowWidth = 400;     % HU
 
-figure('Name','Normalized DICOM');
-imshow(Inorm,[]);
+windowMin = windowLevel - windowWidth/2;
+windowMax = windowLevel + windowWidth/2;
+
+% Clip intensities to the selected window
+windowedImage = min(max(HU, windowMin), windowMax);
+
+% Scale intensities to the range 0 to 1
+windowedImage = (windowedImage - windowMin) / windowWidth;
+
+subplot(2,2,2);
+imagesc(windowedImage, [0 1]);
+axis image;
 colormap gray;
 colorbar;
-title('Normalized DICOM Image');
+title('Windowed Image');
+xlabel('Column (pixels)');
+ylabel('Row (pixels)');
 
-%% CT RESCALING IF AVAILABLE
-if isfield(info,'RescaleSlope') && ...
-   isfield(info,'RescaleIntercept')
+%% 5. SELECT REGION OF INTEREST (ROI)
+% Fixed rectangular ROI so the script runs without manual selection
+rowStart = 105;
+rowEnd = 145;
+colStart = 105;
+colEnd = 150;
 
-    slope = double(info.RescaleSlope);
-    intercept = double(info.RescaleIntercept);
+ROI = HU(rowStart:rowEnd, colStart:colEnd);
 
-    HU = I*slope + intercept;
+% ROI mask for visualization
+roiMask = false(size(HU));
+roiMask(rowStart:rowEnd, colStart:colEnd) = true;
 
-    fprintf('HU minimum = %.2f\n',min(HU(:)));
-    fprintf('HU maximum = %.2f\n',max(HU(:)));
+subplot(2,2,3);
+imagesc(HU);
+axis image;
+colormap gray;
+colorbar;
+hold on;
 
-    center = 40;
-    width = 400;
+% Draw ROI rectangle
+rectangle('Position', ...
+    [colStart, rowStart, colEnd-colStart+1, rowEnd-rowStart+1], ...
+    'EdgeColor','r', 'LineWidth',2);
 
-    lower = center-width/2;
-    upper = center+width/2;
+title('Selected Region of Interest');
+xlabel('Column (pixels)');
+ylabel('Row (pixels)');
 
-    windowed = mat2gray(min(max(HU,lower),upper));
+%% 6. ROI STATISTICAL ANALYSIS
+roiPixelCount = numel(ROI);
+roiMean = mean(ROI(:));
+roiStd = std(ROI(:));
+roiMin = min(ROI(:));
+roiMax = max(ROI(:));
 
-    figure('Name','Windowed CT');
-    imshow(windowed,[]);
-    colormap gray;
-    colorbar;
-    title('Illustrative CT Window');
+% Approximate physical area of ROI
+pixelArea = pixelSpacing(1) * pixelSpacing(2);
+roiArea = roiPixelCount * pixelArea;
 
-end
+subplot(2,2,4);
+histogram(ROI(:), 20);
+title('Intensity Distribution Within ROI');
+xlabel('Intensity (HU)');
+ylabel('Pixel Count');
+grid on;
 
-%% ROI ANALYSIS
-figure('Name','ROI Analysis');
-imshow(Inorm,[]);
-title('Draw ROI and double-click');
+%% 7. DISPLAY ROI STATISTICS
+fprintf('\n===== ROI ANALYSIS =====\n');
+fprintf('ROI rows: %d to %d\n', rowStart, rowEnd);
+fprintf('ROI columns: %d to %d\n', colStart, colEnd);
+fprintf('ROI pixel count: %d\n', roiPixelCount);
+fprintf('Approximate ROI area: %.2f mm^2\n', roiArea);
+fprintf('ROI mean intensity: %.2f HU\n', roiMean);
+fprintf('ROI standard deviation: %.2f HU\n', roiStd);
+fprintf('ROI minimum intensity: %.2f HU\n', roiMin);
+fprintf('ROI maximum intensity: %.2f HU\n', roiMax);
 
-roi = drawrectangle;
-wait(roi);
+%% 8. SAVE RESULTS
+save('Exp4_results.mat', 'HU', 'windowedImage', 'ROI', ...
+    'roiPixelCount', 'roiMean', 'roiStd', 'roiMin', 'roiMax', ...
+    'roiArea', 'pixelSpacing', 'sliceThickness', ...
+    'windowLevel', 'windowWidth');
 
-mask = createMask(roi);
-values = Inorm(mask);
-
-fprintf('\n===== ROI OBSERVATIONS =====\n');
-fprintf('ROI pixels = %d\n',numel(values));
-fprintf('ROI mean = %.4f\n',mean(values));
-fprintf('ROI standard deviation = %.4f\n',std(values));
-fprintf('ROI minimum = %.4f\n',min(values));
-fprintf('ROI maximum = %.4f\n',max(values));
+fprintf('\nResults saved as Exp4_results.mat\n');
+fprintf('Experiment 4 completed successfully.\n');
