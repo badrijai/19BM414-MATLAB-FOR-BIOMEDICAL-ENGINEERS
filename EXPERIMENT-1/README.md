@@ -20,7 +20,7 @@ peak detection.
 <img width="772" height="218" alt="image" src="https://github.com/user-attachments/assets/a149772e-473f-40fe-91b3-7718fb9f247c" />
 
 ## PROCEDURE
-1. Load the ECG and inspect its duration and amplitude.
+1. Load the ECG and inspect its duration and amplitude
 2. Remove the DC component.
 3. Design and apply a 5–15 Hz Butterworth band-pass filter.
 4. Differentiate and square the filtered ECG.
