@@ -8,7 +8,7 @@ One ECG waveform and sampling frequency. Example: ecg_sample.mat containing ecg 
 Hz.
 
 ## INPUT FILE / PARAMETERS
-File name / model: ecg_sample.mat.
+File name / model: ecg_sample.mat
 
 ## THEORY / PRINCIPLE
 ECG contains characteristic P, QRS and T waves and may be contaminated by baseline wander, power
